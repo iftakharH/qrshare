@@ -1,0 +1,33 @@
+name: Keep alive
+
+# Render's free tier sleeps after 15 idle minutes and wakes in ~1 minute.
+# Pinging /api/health every 10 minutes keeps the service warm at no cost.
+# GitHub schedules can be delayed under load; for best results also add a
+# free uptime monitor (e.g. UptimeRobot or cron-job.org) at a 5-minute interval.
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: keep-alive
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping /api/health
+        run: |
+          for attempt in 1 2 3; do
+            if curl -fsS --max-time 70 https://qrshare-2bt5.onrender.com/api/health; then
+              echo ""
+              echo "Service is awake."
+              exit 0
+            fi
+            echo "Attempt ${attempt} failed; retrying in 10s..."
+            sleep 10
+          done
+          exit 1
